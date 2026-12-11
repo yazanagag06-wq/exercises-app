@@ -6,6 +6,7 @@
 :root{--bg:#f6f7f9;--c:#fff;--t:#1d2733;--m:#5b6673;--p:#0f766e;--pt:#fff;--b:#dde2e8}
 @media(prefers-color-scheme:dark){:root{--bg:#12171c;--c:#1b232b;--t:#e8edf2;--m:#9aa7b4;--p:#2dd4bf;--pt:#062a27;--b:#2b3640}}
 body{margin:0;font-family:system-ui,'Segoe UI',Tahoma,sans-serif;background:var(--bg);color:var(--t);line-height:1.6}
+#app:empty::before{content:'جارٍ تحميل البرنامج…';display:block;padding:24px;text-align:center;color:var(--m)}
 #app{max-width:640px;margin:0 auto;padding:16px}
 h1{font-size:1.3rem}h2{font-size:1.1rem;margin-top:28px}
 .card{background:var(--c);border:1px solid var(--b);border-radius:12px;padding:14px;margin:10px 0}
@@ -19,12 +20,16 @@ button.s{background:transparent;color:var(--t);border:1px solid var(--b)}
 .ex{display:flex;gap:8px;align-items:center;background:var(--c);border:1px solid var(--b);border-radius:8px;padding:6px 10px;margin:4px 0}
 .ex span{flex:1}.ex input[type=checkbox]{width:auto;margin:0}.ex input.d{width:34%;margin:0}
 </style></head>
-<body><div id="app"></div>
-<script src="supabase.js"></script>
+<body><div id="app">جارٍ التحميل…</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const SB_URL='https://eyglpttvugnsuajtinhd.supabase.co',SB_KEY='sb_publishable_abf5SM3rBZ0r_dhtK5mKNg_j2uAkMku';
 const PAY='حوّل 200 جنيه عبر InstaPay إلى الرقم: 01008552327 ثم ارفع صورة التحويل هنا.';
-const sb=supabase.createClient(SB_URL,SB_KEY),app=document.getElementById('app');
+const app=document.getElementById('app');
+if(typeof supabase==='undefined' || typeof supabase.createClient!=='function'){app.textContent='تعذر تحميل مكتبة الاتصال بقاعدة البيانات. تأكد من اتصال الإنترنت ثم أعد تحميل الصفحة.';throw new Error('Supabase SDK unavailable')}
+onerror=m=>{app.textContent='حدث خطأ: '+m};
+addEventListener('unhandledrejection',e=>{app.textContent='حدث خطأ: '+((e.reason&&e.reason.message)||e.reason)});
+const sb=supabase.createClient(SB_URL,SB_KEY);
 const h=(t,a={},...k)=>{const e=document.createElement(t);for(const[x,v]of Object.entries(a))x.startsWith('on')?e[x]=v:e.setAttribute(x,v);k.flat().filter(c=>c!=null&&c!==false).forEach(c=>e.append(c));return e};
 const link=t=>location.href.split('#')[0]+'#/p/'+t,copy=t=>navigator.clipboard.writeText(t).then(()=>alert('تم النسخ'));
 const ST={awaiting_payment:'في انتظار الدفع',pending_review:'بانتظار مراجعتك',active:'مفعّل',rejected:'مرفوض'};
@@ -85,7 +90,8 @@ function login(){
 async function setS(id,s){await sb.from('programs').update({status:s}).eq('id',id);admin()}
 async function admin(){
  const{data:{session}}=await sb.auth.getSession();if(!session)return login();
- const[{data:ex},{data:pr}]=await Promise.all([sb.from('exercises').select('*').order('id'),sb.from('programs').select('*').order('created_at',{ascending:false}).limit(50)]);
+ const[{data:ex,error:exError},{data:pr,error:prError}]=await Promise.all([sb.from('exercises').select('*').order('id'),sb.from('programs').select('*').order('created_at',{ascending:false}).limit(50)]);
+  if(exError||prError){app.replaceChildren(h('p',{class:'card'},'تعذر تحميل بيانات لوحة التحكم. راجع إعدادات Supabase وصلاحيات قاعدة البيانات ثم أعد المحاولة.'));return}
  const pend=h('div'),list=h('div');
  for(const p of pr){
   if(p.status==='pending_review'){
